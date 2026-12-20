@@ -522,20 +522,49 @@ def downsample(cv):
     return bytes(out)
 
 
+OUT = 1024  # gate size: exactly 1024x1024, at most 1 MiB
+
+
+def letterbox(rgb):
+    """Scale the 1200x900 scene to 1024x768 and centre it on a 1024x1024
+    canvas (sky above, snow below) so the gate size is met exactly."""
+    sw, sh = OUT, OUT * H // W          # 1024 x 768
+    oy = (OUT - sh) // 2                # 128
+    out = bytearray(OUT * OUT * 3)
+    sky = bytes(SKY_TOP[:3])
+    snow = bytes(SNOW[:3])
+    for y in range(OUT):
+        row = sky if y < oy else snow
+        out[y * OUT * 3:(y + 1) * OUT * 3] = row * OUT
+    for y in range(sh):
+        sy = y * H // sh
+        orow = (oy + y) * OUT * 3
+        srow = sy * W * 3
+        for x in range(sw):
+            sx = x * W // sw
+            i = srow + sx * 3
+            o = orow + x * 3
+            out[o:o + 3] = rgb[i:i + 3]
+    return bytes(out)
+
+
 def write_png(path, rgb):
     def chunk(tag, data):
         c = struct.pack('>I', len(data)) + tag + data
         return c + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
 
     raw = bytearray()
-    stride = W * 3
-    for y in range(H):
+    stride = OUT * 3
+    for y in range(OUT):
         raw.append(0)
         raw += rgb[y * stride:(y + 1) * stride]
     png = (b'\x89PNG\r\n\x1a\n'
-           + chunk(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 2, 0, 0, 0))
+           + chunk(b'IHDR', struct.pack('>IIBBBBB', OUT, OUT, 8, 2, 0, 0, 0))
            + chunk(b'IDAT', zlib.compress(bytes(raw), 9))
            + chunk(b'IEND', b''))
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     with open(path, 'wb') as f:
         f.write(png)
     return len(png)
@@ -544,18 +573,26 @@ def write_png(path, rgb):
 def main():
     cv = Canvas()
     draw(cv)
-    rgb = downsample(cv)
+    rgb = letterbox(downsample(cv))
     here = os.path.dirname(os.path.abspath(__file__))
+    targets = []
+    env_dir = os.environ.get('MAKEFUN_OUTPUT_DIR')
+    if env_dir:
+        targets.append(os.path.join(env_dir, 'entry.png'))
+    targets += ['/output/entry.png',
+                os.path.join(os.getcwd(), 'entry.png'),
+                os.path.join(here, 'entry.png')]
     written = []
-    for path in (os.path.join(os.getcwd(), 'output.png'),
-                 os.path.join(here, 'output.png')):
+    size = 0
+    for path in targets:
+        if path in written:
+            continue
         try:
             size = write_png(path, rgb)
-            if path not in written:
-                written.append(path)
+            written.append(path)
         except OSError:
             pass
-    print(f'output.png {W}x{H} {size} bytes -> {written[0]}')
+    print(f'entry.png {OUT}x{OUT} {size} bytes -> {written[0]}')
 
 
 if __name__ == '__main__':

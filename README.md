@@ -18,7 +18,7 @@ Every shape is hand-coded vector geometry (polygons, rotated ellipses,
 thick Bézier strokes) rasterised onto a 2x supersampled canvas and written
 as a PNG by a small pure-Python encoder. No external assets, no fonts, no
 text in the image, fully deterministic: the same run always produces the
-same 1200x900 `output.png`.
+same 1024x1024 `entry.png`.
 
 ## Run
 
@@ -26,7 +26,7 @@ same 1200x900 `output.png`.
 python3 main.py
 ```
 
-Writes `output.png` (1200x900) in the current directory and beside
+Writes `entry.png` (1024x1024, scene letterboxed) to $MAKEFUN_OUTPUT_DIR, /output, the current directory and beside
 `main.py`, and prints its size. Python 3.13 standard library only; nothing
 to install.
 
